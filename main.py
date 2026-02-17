@@ -40,34 +40,44 @@ def main():
     messages = [types.Content(
         role="user", parts=[types.Part(text=args.user_prompt)])]
 
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=messages,
-        config=types.GenerateContentConfig(
-            tools=[available_functions],
-            system_instruction=system_prompt,
-        ),
-    )
+    for _ in range(20):
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=messages,
+            config=types.GenerateContentConfig(
+                tools=[available_functions],
+                system_instruction=system_prompt,
+            ),
+        )
+        if response.candidates:
+            for candidate in response.candidates:
+                messages.append(candidate)
 
-    if args.verbose:
-        verbose({
-            "user_prompt": args.user_prompt,
-            "metadata": response.usage_metadata
-        })
-
-    functionResults = []
-    for function_call in response.function_calls:
-        functionCallResult = call_function(function_call, args.verbose)
-        if functionCallResult.parts[0].function_response is None:
-            raise Exception(f"No response on fucntion_response obj: {
-                            function_call.name}")
-        if functionCallResult.parts[0].function_response.response is None:
-            raise Exception(f"No response from function: {function_call.name}")
-        functionResults.append(functionCallResult.parts[0])
         if args.verbose:
-            print(
-                f"-> {functionCallResult.parts[0].function_response.response}")
-        print(functionCallResult.parts[0].function_response.response["result"])
+            verbose({
+                "user_prompt": args.user_prompt,
+                "metadata": response.usage_metadata
+            })
+        if not response.function_calls:
+            print(response.text)
+            return
+
+        functionResults = []
+        for function_call in response.function_calls:
+            functionCallResult = call_function(function_call, args.verbose)
+            if functionCallResult.parts[0].function_response is None:
+                raise Exception(f"No response on fucntion_response obj: {
+                                function_call.name}")
+            if functionCallResult.parts[0].function_response.response is None:
+                raise Exception(f"No response from function: {
+                                function_call.name}")
+            functionResults.append(functionCallResult.parts[0])
+            if args.verbose:
+                print(
+                    f"-> {functionCallResult.parts[0].function_response.response}")
+        messages.append(types.Content(role="user", parts=functionResults))
+    print("Maximum iterations reached")
+    exit(1)
 
 
 if __name__ == "__main__":
