@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from prompts import system_prompt
-from call_function import available_functions
+from call_function import available_functions, call_function
 
 
 def parseArguments():
@@ -54,9 +54,20 @@ def main():
             "user_prompt": args.user_prompt,
             "metadata": response.usage_metadata
         })
+
+    functionResults = []
     for function_call in response.function_calls:
-        print(f"Calling function: {function_call.name}({function_call.args})")
-    print(response.text)
+        functionCallResult = call_function(function_call, args.verbose)
+        if functionCallResult.parts[0].function_response is None:
+            raise Exception(f"No response on fucntion_response obj: {
+                            function_call.name}")
+        if functionCallResult.parts[0].function_response.response is None:
+            raise Exception(f"No response from function: {function_call.name}")
+        functionResults.append(functionCallResult.parts[0])
+        if args.verbose:
+            print(
+                f"-> {functionCallResult.parts[0].function_response.response}")
+        print(functionCallResult.parts[0].function_response.response["result"])
 
 
 if __name__ == "__main__":
